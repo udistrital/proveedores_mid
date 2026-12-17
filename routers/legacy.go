@@ -1,7 +1,6 @@
 package routers
 
-// LEGACY #435: retirar cuando el MF, gestion_contractual_mid y
-// minuta_contractual_mid usen /v1.
+// LEGACY #435: retirar cuando los consumidores usen /v1.
 //
 // Acepta la ruta sin /v1 del servicio en NestJS y la convierte a la nueva antes
 // de que Beego resuelva la ruta. Para retirarla basta con borrar este archivo y

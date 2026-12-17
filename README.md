@@ -1,6 +1,6 @@
 # proveedores_mid
 
-API MID de proveedores (ARGO) construida con Beego v2. Consulta en Ágora un contratista por su número de documento, lo completa con su contrato, su tipo de persona y su representante legal, y lo entrega con el formato de respuesta de las APIs de la OAS. No tiene base de datos y solo expone consultas.
+API MID de proveedores (ARGO) construida con Beego v2. Consulta en Ágora un contratista por su número de documento, lo completa con su contrato, su tipo de persona y su representante legal, y lo entrega con el formato de respuesta de las APIs de la OATI. No tiene base de datos y solo expone consultas.
 
 ## Especificaciones Técnicas
 

@@ -9,8 +9,7 @@ import (
 	beego "github.com/beego/beego/v2/server/web"
 )
 
-// Respuesta es el formato de respuesta de las APIs de la OAS. Status es un
-// número: el MF lo compara con === 200.
+// Respuesta es el formato de respuesta de las APIs de la OATI, con Status numérico.
 type Respuesta struct {
 	Success bool            `json:"Success"`
 	Status  int             `json:"Status"`
