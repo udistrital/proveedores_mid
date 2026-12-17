@@ -1,63 +1,228 @@
 {
-  "openapi": "3.0.0",
-  "paths": {
-    "/": {
-      "get": {
-        "operationId": "AppController_healthCheck",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
+    "swagger": "2.0",
+    "info": {
+        "title": "proveedores_mid",
+        "description": "API MID de proveedores (ARGO): consulta los contratistas en Ágora\n",
+        "version": "1.0.0",
+        "contact": {
+            "email": "computo@udistrital.edu.co"
+        },
+        "license": {
+            "name": "GPL-3.0",
+            "url": "https://www.gnu.org/licenses/gpl-3.0.html"
         }
-      }
     },
-    "/contratistas": {
-      "get": {
-        "operationId": "ContratistasController_encontrarContratista",
-        "summary": "Consulta proveedor",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "1234567890",
-              "type": "string"
+    "basePath": "/v1",
+    "paths": {
+        "/contratistas/": {
+            "get": {
+                "tags": [
+                    "contratistas"
+                ],
+                "description": "Consulta un contratista por su número de documento. Data trae el proveedor, el primer contrato que entrega la fuente y, en persona jurídica, el representante legal\n\u003cbr\u003e",
+                "operationId": "ContratistaController.Get All",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "id",
+                        "description": "Número de documento o NIT: letras, números y guion, hasta 20 caracteres. Ej: 1234567890",
+                        "required": true,
+                        "type": "string"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "schema": {
+                            "$ref": "#/definitions/models.RespuestaContratista"
+                        }
+                    },
+                    "400": {
+                        "description": "id faltante o inválido"
+                    },
+                    "404": {
+                        "description": "el contratista no existe"
+                    },
+                    "502": {
+                        "description": "Ágora falló o respondió algo inesperado"
+                    },
+                    "504": {
+                        "description": "Ágora no respondió a tiempo"
+                    }
+                }
             }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Proveedor encontrado exitosamente"
-          },
-          "400": {
-            "description": "Solicitud incorrecta"
-          },
-          "404": {
-            "description": "Proveedor no encontrado"
-          },
-          "500": {
-            "description": "Error interno del servidor"
-          }
         }
-      }
-    }
-  },
-  "info": {
-    "title": "Proveedores API MID",
-    "description": "API",
-    "version": "1.0.0",
-    "contact": {}
-  },
-  "tags": [
-    {
-      "name": "API",
-      "description": ""
-    }
-  ],
-  "servers": [],
-  "components": {
-    "schemas": {}
-  }
+    },
+    "definitions": {
+        "models.Contratista": {
+            "title": "Contratista",
+            "type": "object",
+            "properties": {
+                "contratos": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/models.ContratoPersona"
+                    }
+                },
+                "proveedor": {
+                    "$ref": "#/definitions/models.Proveedor"
+                },
+                "representante": {
+                    "$ref": "#/definitions/models.Representante"
+                }
+            }
+        },
+        "models.ContratoPersona": {
+            "title": "ContratoPersona",
+            "type": "object",
+            "properties": {
+                "estado_contrato": {
+                    "$ref": "#/definitions/models.IdNombre"
+                },
+                "numero_contrato": {
+                    "type": "string"
+                },
+                "tipo_contrato": {
+                    "$ref": "#/definitions/models.IdNombre"
+                },
+                "vigencia": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.IdNombre": {
+            "title": "IdNombre",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "nombre": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.Proveedor": {
+            "title": "Proveedor",
+            "type": "object",
+            "properties": {
+                "ciudad_contacto": {
+                    "type": "string"
+                },
+                "ciudad_expedicion_documento": {
+                    "type": "string"
+                },
+                "correo": {
+                    "type": "string"
+                },
+                "direccion": {
+                    "type": "string"
+                },
+                "fecha_registro": {
+                    "type": "string"
+                },
+                "fecha_ultima_modificacion": {
+                    "type": "string"
+                },
+                "id_ciudad_contacto": {
+                    "type": "string"
+                },
+                "id_ciudad_expedicion_documento": {
+                    "type": "string"
+                },
+                "id_estado": {
+                    "type": "string"
+                },
+                "id_proveedor": {
+                    "type": "string"
+                },
+                "nombre_completo_proveedor": {
+                    "type": "string"
+                },
+                "nombre_estado": {
+                    "type": "string"
+                },
+                "numero_documento": {
+                    "type": "string"
+                },
+                "tipo_persona": {
+                    "type": "string"
+                },
+                "tipo_persona_id": {
+                    "type": "integer",
+                    "format": "int64"
+                },
+                "web": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.Representante": {
+            "title": "Representante",
+            "type": "object",
+            "properties": {
+                "ciudad_expedicion_documento": {
+                    "type": "string"
+                },
+                "digito_verificacion": {
+                    "type": "string"
+                },
+                "genero": {
+                    "type": "string"
+                },
+                "id_ciudad_expedicion_documento": {
+                    "type": "string"
+                },
+                "id_proveedor_juridico": {
+                    "type": "string"
+                },
+                "id_tipo_documento": {
+                    "type": "string"
+                },
+                "numero_documento": {
+                    "type": "string"
+                },
+                "primer_apellido": {
+                    "type": "string"
+                },
+                "primer_nombre": {
+                    "type": "string"
+                },
+                "segundo_apellido": {
+                    "type": "string"
+                },
+                "segundo_nombre": {
+                    "type": "string"
+                },
+                "tipo_documento": {
+                    "type": "string"
+                }
+            }
+        },
+        "models.RespuestaContratista": {
+            "title": "RespuestaContratista",
+            "type": "object",
+            "properties": {
+                "Data": {
+                    "$ref": "#/definitions/models.Contratista"
+                },
+                "Message": {
+                    "type": "string"
+                },
+                "Status": {
+                    "type": "integer",
+                    "format": "int64"
+                },
+                "Success": {
+                    "type": "boolean"
+                }
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "contratistas",
+            "description": "ContratistaController consulta los contratistas (proveedores) registrados en Ágora\n"
+        }
+    ]
 }
