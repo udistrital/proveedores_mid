@@ -4,16 +4,18 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 
 	"github.com/beego/beego/v2/core/logs"
+	"github.com/beego/beego/v2/core/validation"
 
 	"github.com/udistrital/proveedores_mid/services"
 )
 
-// formatoID admite documentos y NIT. 20 es el largo de
-// contrato_general.proveedor_numero_documento en gestion_contractual_crud.
-var formatoID = regexp.MustCompile(`^[A-Za-z0-9-]{1,20}$`)
+// parametrosContratista son los parámetros de GetAll. label es el nombre en la
+// URL. El id es un documento o un NIT.
+type parametrosContratista struct {
+	ID string `label:"id" valid:"Required;MaxSize(20);Match(/^[A-Za-z0-9-]+$/)"`
+}
 
 // ContratistaController consulta los contratistas (proveedores) registrados en Ágora
 type ContratistaController struct {
@@ -36,18 +38,12 @@ func (c *ContratistaController) URLMapping() {
 // @Failure 504 Ágora no respondió a tiempo
 // @router / [get]
 func (c *ContratistaController) GetAll() {
-	id := c.GetString("id")
+	p := parametrosContratista{ID: c.GetString("id")}
 	c.enmascararID()
-	if id == "" {
-		c.responder(http.StatusBadRequest, "El id es requerido", nil)
+	if !c.validar(p) {
 		return
 	}
-	if !formatoID.MatchString(id) {
-		c.responder(http.StatusBadRequest, "El id solo admite letras, números y guion, hasta 20 caracteres", nil)
-		return
-	}
-
-	contratista, err := services.ConsultarContratista(c.Ctx.Request.Context(), id)
+	contratista, err := services.ConsultarContratista(c.Ctx.Request.Context(), p.ID)
 	var data json.RawMessage
 	if err == nil {
 		data, err = json.Marshal(contratista)
@@ -65,4 +61,24 @@ func (c *ContratistaController) GetAll() {
 		logs.Error("error consultando el contratista: %v", err)
 		c.responder(http.StatusBadGateway, "No fue posible consultar el servicio de proveedores", nil)
 	}
+}
+
+// validar revisa el id con las reglas de su etiqueta valid. Si no cumple,
+// responde 400 y devuelve false.
+func (c *ContratistaController) validar(parametros parametrosContratista) bool {
+	v := validation.Validation{}
+	if ok, err := v.Valid(parametros); err != nil {
+		logs.Error("error al validar los parámetros: %v", err)
+		c.responder(http.StatusInternalServerError, "No fue posible validar los parámetros", nil)
+		return false
+	} else if ok {
+		return true
+	}
+	// Los mensajes nombran el id: la regla Match no usa la etiqueta label.
+	mensaje := "El id solo admite letras, números y guion, hasta 20 caracteres"
+	if v.Errors[0].Value == "" {
+		mensaje = "El id es requerido"
+	}
+	c.responder(http.StatusBadRequest, mensaje, nil)
+	return false
 }
