@@ -1,0 +1,21 @@
+services:
+  api:
+    image: golang:1.25
+    container_name: proveedores_mid
+    volumes:
+      - gosrc:/go
+      - .:/go/src/github.com/udistrital/proveedores_mid
+    working_dir: /go/src/github.com/udistrital/proveedores_mid
+    env_file:
+      - .env
+    ports:
+      - "${PROVEEDORES_MID_HTTP_PORT:-8080}:${PROVEEDORES_MID_HTTP_PORT:-8080}"
+    command: sh -c 'go install github.com/beego/bee/v2@v2.3.0 && go mod download && bee run -downdoc=true -gendoc=true'
+    networks:
+      - back_end
+
+volumes:
+  gosrc:
+networks:
+  back_end:
+    external: true
