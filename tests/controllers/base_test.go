@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 	web.BConfig.WebConfig.AutoRender = false
 	auditoria.InitMiddleware()
 	web.ErrorController(&controllers.ErrorController{})
-	// Arma la cadena de filtros (routers/legacy.go); en el servicio lo hace beego.Run.
+	// Arma la cadena de filtros; en el servicio lo hace beego.Run.
 	web.BeeApp.Handlers.Init()
 	os.Exit(m.Run())
 }
