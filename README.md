@@ -73,8 +73,6 @@ El proveedor se consulta primero; los demás datos se consultan en paralelo. Si 
 | Ágora falla o responde algo inesperado | 502 | `null` (el detalle queda en el log) |
 | Ágora no responde en 30 segundos | 504 | `null` |
 
-De forma temporal también se acepta la ruta sin `/v1` ([routers/legacy.go](routers/legacy.go)).
-
 ### Ejecución del Proyecto
 
 ```shell
