@@ -152,6 +152,17 @@ func TestIDValido(t *testing.T) {
 	}
 }
 
+func TestLaRutaSinV1YaNoResponde(t *testing.T) {
+	for _, ruta := range []string{"/contratistas?id=900000001", "/contratistas/?id=900000001", "/contratistas"} {
+		f := simular(t, &fuentes{proveedor: juridica})
+		codigo, r := solicitar(t, http.MethodGet, ruta)
+		comprobar(t, ruta, codigo, r, 404, "Recurso no encontrado", "null")
+		if p := f.recibidas("/"); len(p) != 0 {
+			t.Errorf("%s: consultó las fuentes %v", ruta, p)
+		}
+	}
+}
+
 func TestFallaDeProveedoresResponde502(t *testing.T) {
 	for nombre, fuente := range map[string]any{
 		"500":                    responde(500, `{"Fault":{"faultstring":"DATABASE_ERROR en 10.0.0.1"}}`),
