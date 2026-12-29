@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/beego/beego/v2/core/logs"
 	"github.com/beego/beego/v2/server/web"
 	"github.com/udistrital/utils_oas/v2/auditoria"
 
@@ -49,6 +51,13 @@ const (
 	tipos      = `{"Success":true,"Status":"200","Data":[{"Id":6711,"Nombre":"Natural","Activo":false},{"Id":6712,"Nombre":"Jurídica","Activo":false}]}`
 )
 
+// Rutas de los recursos en la fuente simulada.
+const (
+	rutaProveedores    = "/agora/proveedores/"
+	rutaContratos      = "/agora/contratos_persona/"
+	rutaRepresentantes = "/agora/persona_natural_proveedor/"
+)
+
 // fuentes simula Ágora y parametros_crud. Cada recurso responde: un cuerpo con 200, o lo que haga el manejador.
 type fuentes struct {
 	proveedor, contratos, representante, parametros any
@@ -86,11 +95,11 @@ func simular(t *testing.T, f *fuentes) *fuentes {
 		f.mu.Unlock()
 		var v any = http.HandlerFunc(http.NotFound)
 		switch ruta := r.URL.Path; {
-		case strings.HasPrefix(ruta, "/proveedores/"):
+		case strings.HasPrefix(ruta, rutaProveedores):
 			v = f.proveedor
-		case strings.HasPrefix(ruta, "/contratos/"):
+		case strings.HasPrefix(ruta, rutaContratos):
 			v = f.contratos
-		case strings.HasPrefix(ruta, "/representante/"):
+		case strings.HasPrefix(ruta, rutaRepresentantes):
 			v = f.representante
 		case ruta == "/parametros/v1/parametro":
 			v = f.parametros
@@ -104,11 +113,9 @@ func simular(t *testing.T, f *fuentes) *fuentes {
 	}))
 	t.Cleanup(srv.Close)
 	configurar(t, map[string]string{
-		services.ClaveProveedores:      srv.URL + "/proveedores",
-		services.ClaveContratosPersona: srv.URL + "/contratos",
-		services.ClaveRepresentante:    srv.URL + "/representante",
-		services.ClaveParametrosCrud:   srv.URL + "/parametros",
-		services.ClaveTipoParametro:    "132",
+		services.ClaveProveedores:    srv.URL + "/agora",
+		services.ClaveParametrosCrud: srv.URL + "/parametros",
+		services.ClaveTipoParametro:  "132",
 	})
 	return f
 }
@@ -119,6 +126,23 @@ func configurar(t *testing.T, valores map[string]string) {
 		if err := web.AppConfig.Set(clave, valor); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// capturarRegistro devuelve una función que lee lo que el servicio dejó en el log.
+func capturarRegistro(t *testing.T) func() string {
+	t.Helper()
+	archivo := filepath.Join(t.TempDir(), "api.log")
+	if err := logs.SetLogger(logs.AdapterFile, `{"filename":"`+archivo+`"}`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = logs.GetBeeLogger().DelLogger(logs.AdapterFile) })
+	return func() string {
+		contenido, err := os.ReadFile(archivo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(contenido)
 	}
 }
 
