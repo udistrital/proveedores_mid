@@ -18,18 +18,15 @@ API MID de proveedores (ARGO) construida con Beego v2. Consulta en Ágora un con
 PROVEEDORES_MID_HTTP_PORT=[puerto de ejecución, por defecto 8080]
 PROVEEDORES_MID_RUN_MODE=[modo de ejecución: dev | prod, por defecto prod]
 PARAMETER_STORE=[prefijo del Parameter Store de AWS, para X-Ray; vacío en local]
-ENDP_PROVEEDORES=[recurso proveedores de Ágora, ej: http://host:puerto/wso2eiserver/services/servicio/proveedores]
-ENDP_CONTRATOS_PERSONA=[recurso contratos_persona de Ágora, ej: http://host:puerto/wso2eiserver/services/servicio/contratos_persona]
-ENDP_PERSONA_NATURAL_PROVEEDOR=[recurso persona_natural_proveedor de Ágora, ej: http://host:puerto/wso2eiserver/services/servicio/persona_natural_proveedor]
+PROVEEDORES_SERVICE=[URL base de Ágora, ej: http://host:puerto/wso2eiserver/services/servicio]
 ENDP_PARAMETROS_CRUD=[URL de parametros_crud, ej: http://host:puerto]
 TIPO_PARAMETRO_ID=[id del tipo de parámetro "Tipo Persona" en parametros_crud, ej: 132]
 ```
 
-**NOTA:** Las variables se pueden ver en el fichero [conf/app.conf](conf/app.conf). Las direcciones van sin barra final. A `ENDP_PARAMETROS_CRUD` el servicio le agrega `/v1`, y si ya trae la versión no la duplica. Si falta una variable, el servicio arranca y lo avisa en el log:
+**NOTA:** Las variables se pueden ver en el fichero [conf/app.conf](conf/app.conf). Las direcciones van sin barra final. A `PROVEEDORES_SERVICE` el servicio le agrega `/proveedores`, `/contratos_persona` y `/persona_natural_proveedor`. A `ENDP_PARAMETROS_CRUD` el servicio le agrega `/v1`, y si ya trae la versión no la duplica. Si falta una variable, el servicio arranca y lo avisa en el log:
 
-* Sin `ENDP_PROVEEDORES`, la consulta responde 502.
+* Sin `PROVEEDORES_SERVICE`, la consulta responde 502.
 * Sin `ENDP_PARAMETROS_CRUD` o `TIPO_PARAMETRO_ID`, el proveedor llega sin `tipo_persona_id`.
-* Sin las demás, `contratos` o `representante` llegan en `null`.
 
 ### Endpoints
 
@@ -89,7 +86,7 @@ go mod download
 go install github.com/beego/bee/v2@v2.3.0
 
 #5. Alimentar todas las variables de entorno que utiliza el proyecto y ejecutar
-PROVEEDORES_MID_HTTP_PORT=[puerto] PROVEEDORES_MID_RUN_MODE=[dev|prod] ENDP_PROVEEDORES=[recurso] ENDP_CONTRATOS_PERSONA=[recurso] ENDP_PERSONA_NATURAL_PROVEEDOR=[recurso] ENDP_PARAMETROS_CRUD=[url] TIPO_PARAMETRO_ID=[id] bee run -downdoc=true -gendoc=true
+PROVEEDORES_MID_HTTP_PORT=[puerto] PROVEEDORES_MID_RUN_MODE=[dev|prod] PROVEEDORES_SERVICE=[url] ENDP_PARAMETROS_CRUD=[url] TIPO_PARAMETRO_ID=[id] bee run -downdoc=true -gendoc=true
 ```
 
 En modo `dev` la documentación Swagger queda disponible en `http://localhost:[puerto]/swagger/`.

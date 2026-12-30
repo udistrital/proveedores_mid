@@ -16,9 +16,8 @@ import (
 // ErrTiempoAgotado indica que una fuente no respondió a tiempo.
 var ErrTiempoAgotado = errors.New("la fuente no respondió a tiempo")
 
-// obtener hace el GET a una fuente. Los errores la nombran por su clave de
-// configuración.
-func obtener(ctx context.Context, clave, direccion string, destino any) error {
+// obtener hace el GET a una fuente. Los errores llevan su nombre y la causa.
+func obtener(ctx context.Context, fuente, direccion string, destino any) error {
 	_, err := request.GetWithContext(ctx, direccion, destino)
 	if err == nil {
 		return nil
@@ -29,10 +28,19 @@ func obtener(ctx context.Context, clave, direccion string, destino any) error {
 	if errors.As(err, &errURL) {
 		err = errURL.Err
 	}
-	if agotado {
-		return fmt.Errorf("%s: %w: %w", clave, ErrTiempoAgotado, err)
+	// Deja solo la causa del error de red.
+	var errConexion *net.OpError
+	if errors.As(err, &errConexion) {
+		err = errConexion.Err
 	}
-	return fmt.Errorf("%s: %w", clave, err)
+	var errDNS *net.DNSError
+	if errors.As(err, &errDNS) {
+		err = errors.New(errDNS.Err)
+	}
+	if agotado {
+		return fmt.Errorf("%s: %w: %w", fuente, ErrTiempoAgotado, err)
+	}
+	return fmt.Errorf("%s: %w", fuente, err)
 }
 
 // comoLista acepta lo que WSO2 entrega: una lista, un solo objeto o nada.

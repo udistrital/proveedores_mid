@@ -19,11 +19,16 @@ import (
 
 // Claves de conf/app.conf.
 const (
-	ClaveProveedores      = "EndpProveedores"
-	ClaveContratosPersona = "EndpContratosPersona"
-	ClaveRepresentante    = "EndpPersonaNaturalProveedor"
-	ClaveParametrosCrud   = "EndpParametrosCrud"
-	ClaveTipoParametro    = "TipoParametroId"
+	ClaveProveedores    = "ProveedoresService"
+	ClaveParametrosCrud = "EndpParametrosCrud"
+	ClaveTipoParametro  = "TipoParametroId"
+)
+
+// Recursos de Ágora, relativos a ClaveProveedores.
+const (
+	recursoProveedores    = "proveedores"
+	recursoContratos      = "contratos_persona"
+	recursoRepresentantes = "persona_natural_proveedor"
 )
 
 // ErrNoEncontrado indica que Ágora no tiene un proveedor con ese documento.
@@ -56,7 +61,7 @@ func ConsultarContratista(ctx context.Context, documento string) (*Contratista, 
 	ctx, cancelar := context.WithTimeout(sinToken(ctx), TiempoEspera)
 	defer cancelar()
 
-	proveedores, err := consultarAgora(ctx, ClaveProveedores, "proveedores", "proveedor", documento)
+	proveedores, err := consultarAgora(ctx, recursoProveedores, "proveedores", "proveedor", documento)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +70,7 @@ func ConsultarContratista(ctx context.Context, documento string) (*Contratista, 
 	}
 	var proveedor map[string]json.RawMessage
 	if err := json.Unmarshal(proveedores[0], &proveedor); err != nil || proveedor == nil {
-		return nil, fmt.Errorf("%s: el proveedor no es un objeto", ClaveProveedores)
+		return nil, fmt.Errorf("%s: el proveedor no es un objeto", recursoProveedores)
 	}
 
 	resultado := &Contratista{Proveedor: proveedor}
@@ -87,7 +92,7 @@ func ConsultarContratista(ctx context.Context, documento string) (*Contratista, 
 		}()
 	}
 	completar(func(ctx context.Context) error {
-		contratos, err := consultarAgora(ctx, ClaveContratosPersona, "contratos_personas", "contrato_persona", numeroDocumento)
+		contratos, err := consultarAgora(ctx, recursoContratos, "contratos_personas", "contrato_persona", numeroDocumento)
 		resultado.Contratos = contratos[:min(len(contratos), 1)]
 		return err
 	})
@@ -98,7 +103,7 @@ func ConsultarContratista(ctx context.Context, documento string) (*Contratista, 
 	if normalizar(tipoPersona) == "juridica" {
 		resultado.Representante = json.RawMessage("null")
 		completar(func(ctx context.Context) error {
-			representantes, err := consultarAgora(ctx, ClaveRepresentante, "personas_naturales", "proveedor", idProveedor)
+			representantes, err := consultarAgora(ctx, recursoRepresentantes, "personas_naturales", "proveedor", idProveedor)
 			if len(representantes) > 0 {
 				resultado.Representante = representantes[0]
 			}
@@ -119,39 +124,39 @@ func ConsultarContratista(ctx context.Context, documento string) (*Contratista, 
 // AvisarConfiguracionFaltante deja en el log las variables sin configurar: el
 // servicio arranca, pero responde 502 o entrega el contratista incompleto.
 func AvisarConfiguracionFaltante() {
-	for _, clave := range []string{ClaveProveedores, ClaveContratosPersona, ClaveRepresentante, ClaveParametrosCrud, ClaveTipoParametro} {
+	for _, clave := range []string{ClaveProveedores, ClaveParametrosCrud, ClaveTipoParametro} {
 		if beego.AppConfig.DefaultString(clave, "") == "" {
 			logs.Error("falta configurar %s (ver conf/app.conf)", clave)
 		}
 	}
 }
 
-// consultarAgora llama a {recurso}/{parametro} y saca la lista de
+// consultarAgora llama a {base}/{recurso}/{parametro} y saca la lista de
 // {"<envoltorio>": {"<elemento>": [...]}}. Devuelve nil si la fuente no trae el
-// elemento y una lista vacía si lo trae vacío.
-func consultarAgora(ctx context.Context, clave, envoltorio, elemento, parametro string) ([]json.RawMessage, error) {
+// elemento y una lista vacía si lo trae vacío. Los errores nombran el recurso.
+func consultarAgora(ctx context.Context, recurso, envoltorio, elemento, parametro string) ([]json.RawMessage, error) {
 	if parametro == "" {
-		return nil, fmt.Errorf("%s: el proveedor no trae el dato para consultar", clave)
+		return nil, fmt.Errorf("%s: el proveedor no trae el dato para consultar", recurso)
 	}
-	recurso, err := direccion(clave)
+	base, err := direccion(ClaveProveedores)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s: %w", recurso, err)
 	}
 	var cuerpo map[string]json.RawMessage
-	if err := obtener(ctx, clave, recurso+"/"+url.PathEscape(parametro), &cuerpo); err != nil {
+	if err := obtener(ctx, recurso, base+"/"+recurso+"/"+url.PathEscape(parametro), &cuerpo); err != nil {
 		return nil, err
 	}
 	contenido, ok := cuerpo[envoltorio]
 	if !ok {
-		return nil, fmt.Errorf("%s: la respuesta no trae %s", clave, envoltorio)
+		return nil, fmt.Errorf("%s: la respuesta no trae %s", recurso, envoltorio)
 	}
 	var elementos map[string]json.RawMessage
 	if err := json.Unmarshal(contenido, &elementos); err != nil {
-		return nil, fmt.Errorf("%s: %s no tiene la forma esperada", clave, envoltorio)
+		return nil, fmt.Errorf("%s: %s no tiene la forma esperada", recurso, envoltorio)
 	}
 	lista, err := comoLista(elementos[elemento])
 	if err != nil {
-		return nil, fmt.Errorf("%s: %s no es una lista", clave, elemento)
+		return nil, fmt.Errorf("%s: %s no es una lista", recurso, elemento)
 	}
 	return lista, nil
 }

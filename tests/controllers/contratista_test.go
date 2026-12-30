@@ -1,17 +1,16 @@
 package controllers
 
 import (
-	"bytes"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/beego/beego/v2/core/logs"
+	"github.com/beego/beego/v2/core/config"
+	"github.com/beego/beego/v2/server/web"
 
 	"github.com/udistrital/proveedores_mid/services"
 )
@@ -35,10 +34,10 @@ func TestPersonaNaturalNoLlevaRepresentante(t *testing.T) {
 	codigo, r := solicitar(t, http.MethodGet, ruta)
 	comprobar(t, ruta, codigo, r, 200, encontrado, `{"proveedor":`+naturalData+`,"contratos":[`+contrato1+`]}`)
 	for prefijo, esperadas := range map[string][]string{
-		"/proveedores/":   {"/proveedores/1000000001"},
-		"/contratos/":     {"/contratos/1000000001"},
-		"/parametros/":    {"/parametros/v1/parametro?query=TipoParametroId:132&limit=0"},
-		"/representante/": nil,
+		rutaProveedores:    {rutaProveedores + "1000000001"},
+		rutaContratos:      {rutaContratos + "1000000001"},
+		"/parametros/":     {"/parametros/v1/parametro?query=TipoParametroId:132&limit=0"},
+		rutaRepresentantes: nil,
 	} {
 		if p := f.recibidas(prefijo); !reflect.DeepEqual(p, esperadas) {
 			t.Errorf("%s: se esperaba %v, llegó %v", prefijo, esperadas, p)
@@ -56,7 +55,7 @@ func TestPersonaJuridicaLlevaRepresentanteYTipoDePersona(t *testing.T) {
 	f := simular(t, &fuentes{proveedor: juridica, contratos: conUno})
 	codigo, r := solicitar(t, http.MethodGet, "/v1/contratistas?id=900000001")
 	comprobar(t, ruta, codigo, r, 200, encontrado, juridicaNormal)
-	if p := f.recibidas("/representante/"); !reflect.DeepEqual(p, []string{"/representante/20"}) {
+	if p := f.recibidas(rutaRepresentantes); !reflect.DeepEqual(p, []string{rutaRepresentantes + "20"}) {
 		t.Errorf("el representante se busca por id_proveedor; llegó %v", p)
 	}
 }
@@ -146,7 +145,7 @@ func TestIDValido(t *testing.T) {
 		if codigo, _ := solicitar(t, http.MethodGet, "/v1/contratistas?id="+id); codigo != 200 {
 			t.Errorf("%s: llegó %d", id, codigo)
 		}
-		if p := f.recibidas("/proveedores/"); len(p) != 1 || p[0] != "/proveedores/"+id {
+		if p := f.recibidas(rutaProveedores); len(p) != 1 || p[0] != rutaProveedores+id {
 			t.Errorf("%s: llegó %v", id, p)
 		}
 	}
@@ -271,37 +270,121 @@ func TestProveedoresLentoResponde504(t *testing.T) {
 	}
 }
 
-func TestLasDireccionesToleranBarraFinalYVersion(t *testing.T) {
+func TestParametrosToleraBarraFinalYVersion(t *testing.T) {
 	for _, sufijo := range []string{"", "/", "/v1", "/v1/"} {
-		f := simular(t, &fuentes{})
-		base := strings.TrimSuffix("http://"+hostDe(t, f), "/")
+		simular(t, &fuentes{})
 		configurar(t, map[string]string{
-			services.ClaveProveedores:    base + "/proveedores/",
-			services.ClaveParametrosCrud: base + "/parametros" + sufijo,
+			services.ClaveParametrosCrud: web.AppConfig.DefaultString(services.ClaveParametrosCrud, "") + sufijo,
 		})
-		f.peticiones = nil
 		codigo, r := solicitar(t, http.MethodGet, ruta)
 		comprobar(t, sufijo, codigo, r, 200, encontrado, `{"proveedor":`+naturalData+`,"contratos":null}`)
-		if p := f.recibidas("/proveedores/"); len(p) != 1 || p[0] != "/proveedores/1000000001" {
-			t.Errorf("la barra final cambió la ruta: %v", p)
+	}
+}
+
+func TestCadaConsultaVaASuRecursoConYSinBarraFinal(t *testing.T) {
+	for _, sufijo := range []string{"", "/"} {
+		f := simular(t, &fuentes{proveedor: juridica, contratos: conUno})
+		configurar(t, map[string]string{
+			services.ClaveProveedores: web.AppConfig.DefaultString(services.ClaveProveedores, "") + sufijo,
+		})
+		codigo, r := solicitar(t, http.MethodGet, "/v1/contratistas?id=900000001")
+		comprobar(t, sufijo, codigo, r, 200, encontrado, juridicaNormal)
+		p := f.recibidas("/agora")
+		slices.Sort(p)
+		esperadas := []string{rutaContratos + "900000001", rutaRepresentantes + "20", rutaProveedores + "900000001"}
+		if !reflect.DeepEqual(p, esperadas) {
+			t.Errorf("con el sufijo %q se esperaba %v, llegó %v", sufijo, esperadas, p)
 		}
 	}
 }
 
-// hostDe hace una consulta para conocer la dirección de la fuente simulada.
-func hostDe(t *testing.T, f *fuentes) string {
+func TestSinLaBaseResponde502YAvisaAlArrancar(t *testing.T) {
+	registro := capturarRegistro(t)
+	f := simular(t, &fuentes{})
+	configurar(t, map[string]string{services.ClaveProveedores: ""})
+	services.AvisarConfiguracionFaltante()
+	if s := registro(); strings.Count(s, "falta configurar") != 1 || !strings.Contains(s, "falta configurar "+services.ClaveProveedores) {
+		t.Errorf("se esperaba solo el aviso de %s:\n%s", services.ClaveProveedores, s)
+	}
+	codigo, r := solicitar(t, http.MethodGet, ruta)
+	comprobar(t, ruta, codigo, r, 502, sinServicio, "null")
+	if n := len(f.peticiones); n != 0 {
+		t.Errorf("no debería consultar las fuentes; llegaron %d peticiones", n)
+	}
+}
+
+func TestLaConfiguracionLeeLaVariableDeEntorno(t *testing.T) {
+	t.Setenv("PROVEEDORES_SERVICE", "http://agora.test/servicio")
+	conf, err := config.NewConfig("ini", "../../conf/app.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := conf.DefaultString(services.ClaveProveedores, ""); v != "http://agora.test/servicio" {
+		t.Errorf("llegó %q", v)
+	}
+}
+
+func TestElRegistroIndicaLaConsultaQueFalloSinLaDireccion(t *testing.T) {
+	cortar := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conexion, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_ = conexion.Close()
+		}
+	})
+	recursos := []string{"proveedores", "contratos_persona", "persona_natural_proveedor"}
+	for i, recurso := range recursos {
+		for nombre, falla := range map[string]http.HandlerFunc{"500": responde(500, "{}"), "conexión cortada": cortar} {
+			t.Run(recurso+" "+nombre, func(t *testing.T) {
+				f := &fuentes{proveedor: juridica}
+				*[]*any{&f.proveedor, &f.contratos, &f.representante}[i] = falla
+				simular(t, f)
+				registro := capturarRegistro(t)
+				codigo, _ := solicitar(t, http.MethodGet, "/v1/contratistas?id=900000001")
+				if esperado := map[bool]int{true: 502, false: 200}[i == 0]; codigo != esperado {
+					t.Errorf("se esperaba %d, llegó %d", esperado, codigo)
+				}
+				s := registro()
+				for _, otro := range recursos {
+					if strings.Contains(s, ": "+otro+": ") != (otro == recurso) {
+						t.Errorf("el registro debe nombrar solo %s:\n%s", recurso, s)
+					}
+				}
+				comprobarSinDireccion(t, s)
+			})
+		}
+	}
+}
+
+func TestElRegistroNoLlevaLaDireccionSiNoHayConexion(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	for nombre, base := range map[string]string{"puerto cerrado": srv.URL + "/agora", "host inexistente": "http://agora..invalid/agora"} {
+		t.Run(nombre, func(t *testing.T) {
+			simular(t, &fuentes{})
+			configurar(t, map[string]string{services.ClaveProveedores: base})
+			registro := capturarRegistro(t)
+			codigo, r := solicitar(t, http.MethodGet, ruta)
+			comprobar(t, ruta, codigo, r, 502, sinServicio, "null")
+			s := registro()
+			if !strings.Contains(s, ": proveedores: ") {
+				t.Errorf("el registro no nombra el recurso:\n%s", s)
+			}
+			comprobarSinDireccion(t, s)
+		})
+	}
+}
+
+func comprobarSinDireccion(t *testing.T, registro string) {
 	t.Helper()
-	solicitar(t, http.MethodGet, ruta)
-	return f.peticiones[0].Host
+	for _, parte := range []string{"http://", "127.0.0.1:", "agora..invalid", "/agora"} {
+		if strings.Contains(registro, parte) {
+			t.Errorf("el registro lleva la dirección (%s):\n%s", parte, registro)
+		}
+	}
 }
 
 func TestElRegistroNoLlevaElDocumentoNiElToken(t *testing.T) {
-	archivo := filepath.Join(t.TempDir(), "api.log")
-	if err := logs.SetLogger(logs.AdapterFile, `{"filename":"`+archivo+`"}`); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = logs.GetBeeLogger().DelLogger(logs.AdapterFile) })
-
+	leer := capturarRegistro(t)
 	simular(t, &fuentes{contratos: responde(500, "{}")})
 	solicitar(t, http.MethodGet, ruta)
 	simular(t, &fuentes{proveedor: responde(500, "{}")})
@@ -311,14 +394,11 @@ func TestElRegistroNoLlevaElDocumentoNiElToken(t *testing.T) {
 	solicitar(t, http.MethodGet, "/contratistas?id=1000000001/")
 	solicitar(t, http.MethodGet, "/v1/contratistas?id=123")
 
-	registro, err := os.ReadFile(archivo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(registro, []byte("1000000001")) || bytes.Contains(registro, []byte("id=123")) {
+	registro := leer()
+	if strings.Contains(registro, "1000000001") || strings.Contains(registro, "id=123") {
 		t.Errorf("el registro lleva el documento:\n%s", registro)
 	}
-	if !bytes.Contains(registro, []byte("0001")) {
+	if !strings.Contains(registro, "0001") {
 		t.Errorf("la auditoría debe conservar el final del documento:\n%s", registro)
 	}
 }

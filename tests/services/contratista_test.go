@@ -16,7 +16,7 @@ func apuntar(t *testing.T, responder http.HandlerFunc) {
 	t.Helper()
 	srv := httptest.NewServer(responder)
 	t.Cleanup(srv.Close)
-	for _, clave := range []string{services.ClaveProveedores, services.ClaveContratosPersona, services.ClaveRepresentante, services.ClaveParametrosCrud} {
+	for _, clave := range []string{services.ClaveProveedores, services.ClaveParametrosCrud} {
 		if err := web.AppConfig.Set(clave, srv.URL); err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestElTokenNoSeReenviaALasFuentes(t *testing.T) {
 // Aunque el controlador ya valida, el servicio no deja salir de la ruta del recurso.
 func TestElDocumentoSeEscapa(t *testing.T) {
 	apuntar(t, func(w http.ResponseWriter, r *http.Request) {
-		if ruta := r.URL.EscapedPath(); ruta != "/..%2F..%2Fotro%3Fa=1" {
+		if ruta := r.URL.EscapedPath(); ruta != "/proveedores/..%2F..%2Fotro%3Fa=1" {
 			t.Errorf("ruta inesperada: %s", ruta)
 		}
 		_, _ = w.Write([]byte(`{"proveedores":{}}`))
